@@ -154,6 +154,27 @@ class TestDataManagerTest:
         assert len(data_manager.reduction_list) == 1
 
     @pytest.mark.datarepo
+    def test_add_active_binds_to_list_entry(self, data_server, setup_method):
+        """After adding, the active cross section must belong to the list entry, not the pre-copy data set."""
+        data_manager = DataManager(data_server.directory)
+        data_manager.load(data_server.path_to("REF_M_42112"), Configuration())
+        # Select the second cross section: adding must keep it, not fall back to the first
+        second = list(data_manager.data_sets)[1]
+        data_manager.set_active_cross_section(1)
+        data_manager.add_active_to_reduction()
+        entry = data_manager.reduction_list[0]
+        assert data_manager.active_cross_section is entry.cross_sections[second]
+        assert data_manager.last_selected_reduction_row[data_manager.MAIN_REDUCTION_LIST_INDEX] == 0
+
+        # Editing the list entry (e.g. NR in the reduction table) must show up in the active cross section
+        entry.set_parameter("cut_last_n_points", 4)
+        assert data_manager.active_cross_section.configuration.cut_last_n_points == 4
+
+        data_manager.add_active_to_direct_beam_list()
+        assert data_manager.active_cross_section is data_manager.direct_beam_list[0].cross_sections[second]
+        assert data_manager.last_selected_direct_beam_row == 0
+
+    @pytest.mark.datarepo
     def test_copy_nexus_data_prevents_duplicates(self, data_server, setup_method):
         """Test that copy_nexus_data_to_reduction prevents duplicate run numbers."""
         data_manager = DataManager(data_server.directory)

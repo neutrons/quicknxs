@@ -139,8 +139,7 @@ class DataManager:
             index (int): index in the reduction list
         """
         if index < len(self.reduction_list):
-            self._nexus_data = self.reduction_list[index]
-            self.set_active_cross_section(0)
+            self._set_active_data(self.reduction_list[index])
             # Track the last selected row for this reduction table
             self.last_selected_reduction_row[self.active_reduction_list_index] = index
 
@@ -151,10 +150,24 @@ class DataManager:
             index : index in the direct beam list
         """
         if index < len(self.direct_beam_list):
-            self._nexus_data = self.direct_beam_list[index]
-            self.set_active_cross_section(0)
+            self._set_active_data(self.direct_beam_list[index])
             # Track the last selected row for the direct beam table
             self.last_selected_direct_beam_row = index
+
+    def _set_active_data(self, nexus_data: NexusData, keep_cross_section: bool = False):
+        """Make `nexus_data` the active data set, with the active cross section taken from it.
+
+        Args:
+            nexus_data: data set to make active
+            keep_cross_section: stay on the currently selected cross section (by name) instead of the first one,
+                used when swapping in a deepcopy of the active data set
+        """
+        name = self.active_cross_section.name if keep_cross_section and self.active_cross_section else None
+        self._nexus_data = nexus_data
+        if name in nexus_data.cross_sections:
+            self.active_cross_section = nexus_data.cross_sections[name]
+        else:
+            self.set_active_cross_section(0)
 
     def set_active_cross_section(self, index: int) -> bool:
         """Set the current cross section to the specified index, or zero if it doesn't exist."""
@@ -398,7 +411,9 @@ class DataManager:
         else:
             result = AddToReductionResult.SUCCESS
 
-        self._nexus_data = nexus_data
+        # The copy in the list becomes the active data, so edits to the active cross section land on the list entry
+        self._set_active_data(nexus_data, keep_cross_section=True)
+        self.last_selected_reduction_row[peak_index] = reduction_list.index(nexus_data)
         return result
 
     def copy_nexus_data_to_reduction(self, nexus_data_to_copy: NexusData, peak_index: int):
@@ -462,7 +477,9 @@ class DataManager:
             )
             result = AddToDirectBeamResult.SUCCESS_REFLECTED
 
-        self._nexus_data = nexus_data
+        # The copy in the list becomes the active data, so edits to the active cross section land on the list entry
+        self._set_active_data(nexus_data, keep_cross_section=True)
+        self.last_selected_direct_beam_row = len(self.direct_beam_list) - 1
         return result
 
     def remove_active_from_direct_beam_list(self):
@@ -580,14 +597,13 @@ class DataManager:
             progress(80, "Calculating...")
 
         # Set the current data to the loaded data, whether from cache or from file
-        self._nexus_data = nexus_data
+        self._set_active_data(nexus_data)
 
         # Example: '/SNS/REF_M/IPTS-25531/nexus/REF_M_38198.nxs.h5+/SNS/REF_M/IPTS-25531/nexus/REF_M_38199.nxs.h5'
         # will be split into directory='/SNS/REF_M/IPTS-25531/nexus' and
         # file_name='REF_M_38198.nxs.h5+REF_M_38199.nxs.h5'
         directory, file_name = FilePath(file_path).split()
         self.current_directory = directory
-        self.set_active_cross_section(0)
 
         # If we didn't get this data set from our cache, add it and compute its reflectivity.
         if not is_from_cache:
@@ -1178,7 +1194,7 @@ class DataManager:
                 # find run in main reduction list and make a copy
                 # Match by file path which handles both single and summed runs correctly
                 run_index = [i for i, data in enumerate(self.main_reduction_list) if data.file_path == run_file][0]
-                self._nexus_data = copy.deepcopy(self.main_reduction_list[run_index])
+                self._set_active_data(copy.deepcopy(self.main_reduction_list[run_index]), keep_cross_section=True)
                 configuration.direct_beam = None
                 self.update_configuration(conf)
                 self.calculate_reflectivity()

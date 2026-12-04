@@ -17,7 +17,7 @@ class TestDirectBeamFeatureMocked:
         data_manager = DataManager("/tmp")
 
         # Create a mock NexusData that is NOT a direct beam
-        mock_nexus = mock.Mock(spec=NexusData)
+        mock_nexus = mock.Mock(spec=NexusData, cross_sections={})
         mock_nexus.is_direct_beam.return_value = False
         mock_nexus.run_number = "12345"
         data_manager._nexus_data = mock_nexus
@@ -37,7 +37,7 @@ class TestDirectBeamFeatureMocked:
         data_manager = DataManager("/tmp")
 
         # Create a mock NexusData that IS a direct beam
-        mock_nexus = mock.Mock(spec=NexusData)
+        mock_nexus = mock.Mock(spec=NexusData, cross_sections={})
         mock_nexus.is_direct_beam.return_value = True
         mock_nexus.run_number = "12346"
         data_manager._nexus_data = mock_nexus
@@ -55,7 +55,7 @@ class TestDirectBeamFeatureMocked:
         data_manager = DataManager("/tmp")
 
         # Create a mock NexusData
-        mock_nexus = mock.Mock(spec=NexusData)
+        mock_nexus = mock.Mock(spec=NexusData, cross_sections={})
         mock_nexus.is_direct_beam.return_value = False
         mock_nexus.run_number = "12347"
         data_manager._nexus_data = mock_nexus
@@ -75,7 +75,7 @@ class TestDirectBeamFeatureMocked:
         data_manager = DataManager("/tmp")
 
         # Add a true direct beam
-        mock_true_db = mock.Mock(spec=NexusData)
+        mock_true_db = mock.Mock(spec=NexusData, cross_sections={})
         mock_true_db.is_direct_beam.return_value = True
         mock_true_db.run_number = "12348"
         mock_true_db.file_path = "/tmp/test_12348.nxs"
@@ -84,7 +84,7 @@ class TestDirectBeamFeatureMocked:
         assert result1 == AddToDirectBeamResult.SUCCESS
 
         # Add a non-direct-beam run
-        mock_not_db = mock.Mock(spec=NexusData)
+        mock_not_db = mock.Mock(spec=NexusData, cross_sections={})
         mock_not_db.is_direct_beam.return_value = False
         mock_not_db.run_number = "12349"
         mock_not_db.file_path = "/tmp/test_12349.nxs"
@@ -102,7 +102,7 @@ class TestDirectBeamFeatureMocked:
         data_manager = DataManager("/tmp")
 
         # Mock a non-direct-beam run
-        mock_nexus = mock.Mock(spec=NexusData)
+        mock_nexus = mock.Mock(spec=NexusData, cross_sections={})
         mock_nexus.is_direct_beam.return_value = False
         mock_nexus.run_number = "12351"
         data_manager._nexus_data = mock_nexus
@@ -119,7 +119,7 @@ class TestDirectBeamFeatureMocked:
         data_manager = DataManager("/tmp")
 
         # Create a mock NexusData
-        mock_nexus = mock.Mock(spec=NexusData)
+        mock_nexus = mock.Mock(spec=NexusData, cross_sections={})
         mock_nexus.is_direct_beam.return_value = True
         mock_nexus.run_number = "12351"
         data_manager._nexus_data = mock_nexus
@@ -137,10 +137,10 @@ class TestDirectBeamFeatureMocked:
         """Switching to the direct beam tab should swap in the direct beam copy of a shared run."""
         data_manager = DataManager("/tmp")
 
-        reflected_copy = mock.Mock(spec=NexusData)
+        reflected_copy = mock.Mock(spec=NexusData, cross_sections={})
         reflected_copy.run_number = "12352"
 
-        direct_beam_copy = mock.Mock(spec=NexusData)
+        direct_beam_copy = mock.Mock(spec=NexusData, cross_sections={})
         direct_beam_copy.run_number = "12352"
 
         data_manager._nexus_data = reflected_copy
