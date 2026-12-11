@@ -85,6 +85,50 @@ class TestNexusData:
             assert "_REFLECTED" not in current_name
             assert "_DIRECT_BEAM" not in current_name
 
+    @staticmethod
+    def _nexus_data_with_reflectivity(curves: dict[str, tuple[list[float], list[float]]]) -> NexusData:
+        """Build a NexusData with the given (Q, R) curves per cross-section, without loading a file.
+
+        Q values are in inverse Angstrom.
+        """
+        nexus_data = NexusData("/tmp/REF_M_1.nxs.h5", Configuration())
+        for name, (q, r) in curves.items():
+            xs = CrossSectionData(name, Configuration())
+            xs.q = np.array(q)
+            xs._r = np.array(r)
+            nexus_data.cross_sections[name] = xs
+        return nexus_data
+
+    def test_get_q_range_ignores_zero_reflectivity_points(self):
+        """Zero-reflectivity bins, such as the low-Q padding from constant-Q binning, are outside the Q range."""
+        nexus_data = self._nexus_data_with_reflectivity(
+            {
+                "Off_Off": ([0.001, 0.002, 0.01, 0.02, 0.03, 0.04], [0.0, 0.0, 0.5, 0.4, 0.3, 0.0]),
+                "On_Off": ([0.001, 0.002, 0.012, 0.022, 0.035, 0.04], [0.0, 0.0, 0.6, 0.0, 0.2, 0.0]),
+            }
+        )
+        assert nexus_data.get_q_range() == pytest.approx((0.01, 0.035))
+
+    def test_get_q_range_ignores_masked_zero_reflectivity_points(self):
+        """Zero-reflectivity bins stored as masked values are outside the Q range."""
+        nexus_data = self._nexus_data_with_reflectivity(
+            {"Off_Off": ([0.001, 0.002, 0.01, 0.02, 0.03], [0.0, 0.0, 0.5, 0.4, 0.0])}
+        )
+        xs = nexus_data.cross_sections["Off_Off"]
+        xs._r = np.ma.masked_equal(xs._r, 0)
+        assert nexus_data.get_q_range() == pytest.approx((0.01, 0.02))
+
+    def test_get_q_range_all_zero_reflectivity_uses_full_q_axis(self):
+        """A cross-section without any non-zero reflectivity falls back to its full Q axis."""
+        nexus_data = self._nexus_data_with_reflectivity({"Off_Off": ([0.001, 0.01, 0.02], [0.0, 0.0, 0.0])})
+        assert nexus_data.get_q_range() == pytest.approx((0.001, 0.02))
+
+    def test_get_q_range_without_reflectivity(self):
+        """The Q range is unknown before reflectivity is calculated."""
+        nexus_data = NexusData("/tmp/REF_M_1.nxs.h5", Configuration())
+        nexus_data.cross_sections["Off_Off"] = CrossSectionData("Off_Off", Configuration())
+        assert nexus_data.get_q_range() == (None, None)
+
 
 if __name__ == "__main__":
     pytest.main([__file__])
