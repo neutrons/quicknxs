@@ -137,9 +137,11 @@ class TestDataManipulation:
         manager.load_data_from_reduced_file(data_server.directory, stitching_config)
         if len(manager.reduction_list) < 1:
             raise OSError("Files missing.")
+        # Runs are stitched from low to high Q
+        assert [data.run_number for data in manager.reduction_list] == ["42112", "42116", "42113"]
         scaling_factors, scaling_errors = stitch_reflectivity(manager.reduction_list, "Off_On", False, 0.008)
-        assert scaling_factors == pytest.approx([0.137, 0.028, 0.072], abs=0.001)
-        assert scaling_errors == pytest.approx([0.0, 0.003, 0.021], abs=0.001)
+        assert scaling_factors == pytest.approx([1.0, 0.396, 1.779], abs=0.001)
+        assert scaling_errors == pytest.approx([0.0, 0.109, 0.543], abs=0.001)
 
     @pytest.mark.parametrize(
         "normalize_to_unity, global_fit, polynom_degree, expected_scaling_factors, expected_scaling_errors",
