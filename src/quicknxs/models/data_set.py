@@ -717,18 +717,30 @@ class NexusData:
                     large_xs = xs
         return large_xs
 
-    def get_q_range(self):
-        """Return the Q range for the cross-sections."""
+    def get_q_range(self) -> tuple[float | None, float | None]:
+        """Return the Q range covered by the reflectivity of all cross-sections.
+
+        Q points with zero (or masked) reflectivity are excluded. Constant-Q binning pads the Q axis
+        down to the reduction QMin with such points, so the full axis does not reflect the run's Q range.
+        A cross-section without any non-zero reflectivity contributes its full Q axis.
+
+        Returns
+        -------
+        tuple[float | None, float | None]
+            Minimum and maximum Q in inverse Angstrom, or ``(None, None)`` if no reflectivity is calculated.
+        """
         q_min = None
         q_max = None
-        for xs in self.cross_sections:
-            if self.cross_sections[xs].q is not None:
-                if q_min is None:
-                    q_min = self.cross_sections[xs].q.min()
-                    q_max = self.cross_sections[xs].q.max()
-                else:
-                    q_min = min(q_min, self.cross_sections[xs].q.min())
-                    q_max = max(q_max, self.cross_sections[xs].q.max())
+        for xs in self.cross_sections.values():
+            if xs.q is None:
+                continue
+            q = np.asarray(xs.q)
+            if xs.raw_r is not None and len(xs.raw_r) == len(q):
+                has_signal = np.ma.filled(np.ma.asarray(xs.raw_r), 0) != 0
+                if has_signal.any():
+                    q = q[has_signal]
+            q_min = q.min() if q_min is None else min(q_min, q.min())
+            q_max = q.max() if q_max is None else max(q_max, q.max())
         return q_min, q_max
 
     def get_reflectivity_workspace_group(self):
