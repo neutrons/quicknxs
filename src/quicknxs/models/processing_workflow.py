@@ -24,6 +24,7 @@ from quicknxs.config import SMTP_SERVER
 from quicknxs.enums import OffSpecXAxis
 from quicknxs.models import data_manipulation, gisans, off_specular, quicknxs_io
 from quicknxs.models.configuration import OutputOptions
+from quicknxs.models.point_cuts import kept_points_slice, tof_ordered_slice
 from quicknxs.presenters.data_manager import DataManager
 from quicknxs.presenters.progress_reporter import ProgressReporter
 
@@ -551,16 +552,6 @@ class ProcessingWorkflow:
             logging.error("List of cross-sections is empty")
             return data_dict
 
-        first_state = self.data_manager.reduction_states[0]
-        p_0 = [
-            item.cross_sections[first_state].configuration.cut_first_n_points
-            for item in self.data_manager.reduction_list
-        ]
-        p_n = [
-            item.cross_sections[first_state].configuration.cut_last_n_points
-            for item in self.data_manager.reduction_list
-        ]
-
         ki_max = 0.01
         for pol_state in self.data_manager.reduction_states:
             # The scaling factors should have been determined at this point. Just use them
@@ -574,20 +565,23 @@ class ProcessingWorkflow:
 
                 try:
                     n_total = len(S[0])
-                    # TOF ascends along the arrays, so Q descends: the last (high-Q) points of the
-                    # reflectivity curve are cut from the start and the first (low-Q) points from the end
-                    tof_start = item.cross_sections[pol_state].configuration.cut_last_n_points
-                    tof_stop = n_total - item.cross_sections[pol_state].configuration.cut_first_n_points
+                    kept = tof_ordered_slice(n_total, item.cross_sections[pol_state].configuration)
+                    if kept.stop == kept.start:
+                        logging.warning(
+                            "All points were cut from %s in run %s: no off-specular data exported for this run.",
+                            pol_state,
+                            item.run_number,
+                        )
 
                     rdata = np.array(
                         [
-                            Qx[:, tof_start:tof_stop],
-                            Qz[:, tof_start:tof_stop],
-                            ki_z[:, tof_start:tof_stop],
-                            kf_z[:, tof_start:tof_stop],
-                            ki_z[:, tof_start:tof_stop] - kf_z[:, tof_start:tof_stop],
-                            S[:, tof_start:tof_stop],
-                            dS[:, tof_start:tof_stop],
+                            Qx[:, kept],
+                            Qz[:, kept],
+                            ki_z[:, kept],
+                            kf_z[:, kept],
+                            ki_z[:, kept] - kf_z[:, kept],
+                            S[:, kept],
+                            dS[:, kept],
                         ]
                     ).transpose((1, 2, 0))
                     combined_data.append(rdata)
@@ -769,12 +763,17 @@ class ProcessingWorkflow:
 
             combined_data = []
             for i, ws in enumerate(ws_list):
-                _x = ws.readX(0)
-                n_total = len(_x)
-                x = ws.readX(0)[p_0[i] : n_total - p_n[i]]
-                y = ws.readY(0)[p_0[i] : n_total - p_n[i]]
-                dy = ws.readE(0)[p_0[i] : n_total - p_n[i]]
-                dx = ws.readDx(0)[p_0[i] : n_total - p_n[i]]
+                kept = kept_points_slice(len(ws.readX(0)), p_0[i], p_n[i])
+                if kept.stop == kept.start:
+                    logging.warning(
+                        "All points were cut from %s in run %s: no reflectivity exported for this run.",
+                        pol_state,
+                        ws.getRunNumber(),
+                    )
+                x = ws.readX(0)[kept]
+                y = ws.readY(0)[kept]
+                dy = ws.readE(0)[kept]
+                dx = ws.readDx(0)[kept]
                 # This should be actual theta calculated
                 tth_value = ws.getRun().getProperty("two_theta").value / 2.0 * np.pi / 180.0
                 # tth_value = ws.getRun().getProperty("SANGLE").getStatistics().mean * math.pi / 180.0

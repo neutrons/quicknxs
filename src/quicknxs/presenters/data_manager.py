@@ -14,6 +14,7 @@ from quicknxs.enums import AddToDirectBeamResult, AddToReductionResult, NexusDat
 from quicknxs.exceptions import CrossSectionError
 from quicknxs.models import Configuration, data_manipulation, gisans, quicknxs_io
 from quicknxs.models.data_set import CrossSectionData, NexusData
+from quicknxs.models.point_cuts import q_ordered_slice
 from quicknxs.presenters.progress_reporter import ProgressReporter
 from quicknxs.utils.filepath import FilePath
 
@@ -953,9 +954,17 @@ class DataManager:
         xs = self.active_cross_section.name
         for idx, item in enumerate(self.reduction_list[:-1]):
             next_item = self.reduction_list[idx + 1]
-            end_idx = next_item.cross_sections[xs].configuration.cut_first_n_points
+            next_q = next_item.cross_sections[xs].q
+            next_kept = q_ordered_slice(len(next_q), next_item.cross_sections[xs].configuration)
+            if next_kept.stop == next_kept.start:
+                logging.warning(
+                    "All points were cut from run %s: skipping its overlap with run %s",
+                    next_item.run_number,
+                    item.run_number,
+                )
+                continue
 
-            overlap_idx = np.where(item.cross_sections[xs].q >= next_item.cross_sections[xs].q[end_idx])
+            overlap_idx = np.where(item.cross_sections[xs].q >= next_q[next_kept.start])
             logging.error(overlap_idx[0])
             if len(overlap_idx[0]) > 0:
                 n_points = len(item.cross_sections[xs].q) - overlap_idx[0][0]

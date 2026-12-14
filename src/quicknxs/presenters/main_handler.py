@@ -1063,7 +1063,17 @@ class MainHandler:
                 refl.set_parameter(keys[column], float(item.text()))
 
             case ReductionTableColumn.NUM_LEFT | ReductionTableColumn.NUM_RIGHT:
-                refl.set_parameter(keys[column], int(item.text()))
+                try:
+                    n_points = int(item.text())
+                except ValueError:
+                    n_points = -1
+                if n_points < 0:
+                    self.report_message("The number of points to cut must be a whole number of 0 or more.")
+                    self.main_window.auto_change_active = True
+                    item.setText(str(refl.get_parameter(keys[column])))
+                    self.main_window.auto_change_active = False
+                    return
+                refl.set_parameter(keys[column], n_points)
 
             case ReductionTableColumn.DIRECT_BEAM:
                 direct_beam_name = item.text()

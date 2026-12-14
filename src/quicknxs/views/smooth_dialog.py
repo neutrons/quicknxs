@@ -14,6 +14,7 @@ from quicknxs.models.offspec_smoothing_memory import (
     default_radii,
     radii_to_fractions,
 )
+from quicknxs.models.point_cuts import tof_ordered_slice
 from quicknxs.presenters.data_manager import DataManager
 from quicknxs.views import load_ui
 from quicknxs.views.widgets import MPLWidget
@@ -295,16 +296,16 @@ class OffSpecParametersDialog(QtWidgets.QDialog):
             Qx, Qz, ki_z, kf_z, I, _ = (offspec.Qx, offspec.Qz, offspec.ki_z, offspec.kf_z, offspec.S, offspec.dS)
 
             n_total = len(I[0])
-            # TOF ascends along the arrays, so Q descends: the last (high-Q) points of the
-            # reflectivity curve are cut from the start and the first (low-Q) points from the end
-            tof_start = item.cross_sections[first_state].configuration.cut_last_n_points
-            tof_stop = n_total - item.cross_sections[first_state].configuration.cut_first_n_points
+            kept = tof_ordered_slice(n_total, item.cross_sections[first_state].configuration)
 
-            Qx = Qx[:, tof_start:tof_stop]
-            Qz = Qz[:, tof_start:tof_stop]
-            ki_z = ki_z[:, tof_start:tof_stop]
-            kf_z = kf_z[:, tof_start:tof_stop]
-            I = I[:, tof_start:tof_stop]
+            Qx = Qx[:, kept]
+            Qz = Qz[:, kept]
+            ki_z = ki_z[:, kept]
+            kf_z = kf_z[:, kept]
+            I = I[:, kept]
+            if kept.stop == kept.start:
+                logger.warning(f"All points were cut from run {item.run_number}: nothing to plot")
+                continue
 
             # Extend the X and Y limits of the plotting area
             try:

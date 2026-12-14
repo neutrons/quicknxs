@@ -926,7 +926,7 @@
                <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Remove points from the extracted intensity on the low Q side. &lt;/p&gt;&lt;p&gt;Uses the full ToF range available in the file, so it is possible it does not have any effect for lower values.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
               </property>
               <property name="maximum">
-               <number>200</number>
+               <number>9999</number>
               </property>
              </widget>
             </item>
@@ -936,7 +936,7 @@
                <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Remove points from the extracted intensity on the high Q side. &lt;/p&gt;&lt;p&gt;Uses the full ToF range available in the file, so it is possible it does not have any effect for lower values.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
               </property>
               <property name="maximum">
-               <number>200</number>
+               <number>9999</number>
               </property>
               <property name="value">
                <number>0</number>

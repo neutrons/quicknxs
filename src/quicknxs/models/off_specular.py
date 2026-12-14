@@ -10,6 +10,7 @@ import scipy.stats
 
 from quicknxs.enums import OffSpecXAxis
 from quicknxs.models.configuration import get_direct_beam_low_res_roi
+from quicknxs.models.point_cuts import tof_ordered_slice
 
 if TYPE_CHECKING:
     from quicknxs.models.data_set import CrossSectionData, NexusData
@@ -155,18 +156,15 @@ def merge(reduction_list: list["NexusData"], pol_state: str) -> tuple[np.ndarray
 
         try:
             n_total = len(S[0])
-            # TOF ascends along the arrays, so Q descends: the last (high-Q) points of the
-            # reflectivity curve are cut from the start and the first (low-Q) points from the end
-            tof_start = item.cross_sections[pol_state].configuration.cut_last_n_points
-            tof_stop = n_total - item.cross_sections[pol_state].configuration.cut_first_n_points
+            kept = tof_ordered_slice(n_total, item.cross_sections[pol_state].configuration)
 
             # NOTE: need to unravel the arrays from [pixel][TOF] to [q_points]
-            Qx = np.ravel(Qx[:, tof_start:tof_stop])
-            Qz = np.ravel(Qz[:, tof_start:tof_stop])
-            ki_z = np.ravel(ki_z[:, tof_start:tof_stop])
-            kf_z = np.ravel(kf_z[:, tof_start:tof_stop])
-            S = np.ravel(S[:, tof_start:tof_stop])
-            dS = np.ravel(dS[:, tof_start:tof_stop])
+            Qx = np.ravel(Qx[:, kept])
+            Qz = np.ravel(Qz[:, kept])
+            ki_z = np.ravel(ki_z[:, kept])
+            kf_z = np.ravel(kf_z[:, kept])
+            S = np.ravel(S[:, kept])
+            dS = np.ravel(dS[:, kept])
 
             _qx = np.concatenate((_qx, Qx))
             _qz = np.concatenate((_qz, Qz))
