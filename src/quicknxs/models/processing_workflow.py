@@ -572,6 +572,7 @@ class ProcessingWorkflow:
                             pol_state,
                             item.run_number,
                         )
+                        continue
 
                     rdata = np.array(
                         [

@@ -18,7 +18,7 @@ def test_cut_points_spinboxes_allow_more_than_200_points(qtbot):
 
 @pytest.mark.datarepo
 @pytest.mark.parametrize("column", [ReductionTableColumn.NUM_LEFT, ReductionTableColumn.NUM_RIGHT])
-@pytest.mark.parametrize("text", ["-5", "abc", "2.5"])
+@pytest.mark.parametrize("text", ["-5", "abc", "2.5", "10000"])
 def test_reduction_table_rejects_invalid_cut_points(qtbot, column, text):
     """An invalid number of points to cut is refused and the cell shows the previous value."""
     main_window = MainWindow()

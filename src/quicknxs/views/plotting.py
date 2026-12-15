@@ -484,6 +484,11 @@ class PlotView:
                 progress(i_run + i / 4.0, message=f"Processed run {selected_data.run_number} {xs}", out_of=n_total)
 
                 kept = tof_ordered_slice(len(selected_data.tof), selected_data.configuration)
+                if kept.stop == kept.start:
+                    logging.warning(
+                        "All points were cut from %s in run %s: nothing to plot", xs, selected_data.run_number
+                    )
+                    continue
                 ki_z, kf_z = selected_data.off_spec.ki_z, selected_data.off_spec.kf_z
                 Qx, Qz, S = selected_data.off_spec.Qx, selected_data.off_spec.Qz, selected_data.off_spec.S
                 try:
@@ -499,11 +504,6 @@ class PlotView:
                     k_diff_max = max(k_diff_max, (ki_z - kf_z)[S > 0].max())
                 except (ValueError, AttributeError, TypeError):
                     logging.error("Error computing ranges: %s", sys.exc_info()[1])
-                    continue
-                if kept.stop == kept.start:
-                    logging.warning(
-                        "All points were cut from %s in run %s: nothing to plot", xs, selected_data.run_number
-                    )
                     continue
                 if self.main_window.ui.kizmkfzVSqz.isChecked():
                     plot.pcolormesh(
@@ -713,6 +713,8 @@ class PlotView:
             if refli.cross_sections[xs_name].q is None:
                 continue
             kept_i = q_ordered_slice(len(refli.cross_sections[xs_name].q), refli.cross_sections[xs_name].configuration)
+            if kept_i.stop == kept_i.start:
+                continue
             ynormed = refli.cross_sections[xs_name].r[kept_i]
             try:
                 ymin = min(ymin, ynormed[ynormed > 0].min())

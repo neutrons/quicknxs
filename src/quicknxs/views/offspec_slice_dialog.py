@@ -119,15 +119,15 @@ class OffSpecSliceDialog(QtWidgets.QDialog):
 
             n_total = len(I[0])
             kept = tof_ordered_slice(n_total, item.cross_sections[first_state].configuration)
+            if kept.stop == kept.start:
+                logger.warning(f"All points were cut from run {item.run_number}: nothing to plot")
+                continue
 
             Qx = Qx[:, kept]
             Qz = Qz[:, kept]
             ki_z = ki_z[:, kept]
             kf_z = kf_z[:, kept]
             I = I[:, kept]
-            if kept.stop == kept.start:
-                logger.warning(f"All points were cut from run {item.run_number}: nothing to plot")
-                continue
 
             # Extend the X and Y limits of the plotting area
             try:

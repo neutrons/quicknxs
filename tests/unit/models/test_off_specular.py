@@ -78,3 +78,14 @@ def test_off_specular_tof_axis_runs_from_high_to_low_q(data_server):
     xs = manager.active_cross_section
     xs.offspec()
     assert np.all(np.diff(xs.off_spec.ki_z, axis=1) < 0)
+
+
+def test_raw_export_leaves_out_run_with_all_points_cut(mocker):
+    """A run with all its points cut adds nothing to the raw off-specular export."""
+    n_tof = 20
+    kept_run = _fake_run(n_pix=3, n_tof=n_tof, cut_first=2, cut_last=5)
+    cut_run = _fake_run(n_pix=3, n_tof=n_tof, cut_first=15, cut_last=5)
+    data_manager = mocker.Mock(reduction_states=["Off_Off"], reduction_list=[kept_run, cut_run])
+    data_dict = ProcessingWorkflow(data_manager).get_offspec_data()
+    (rdata,) = data_dict["Off_Off"]
+    assert rdata.shape == (3, n_tof - 2 - 5, 7)

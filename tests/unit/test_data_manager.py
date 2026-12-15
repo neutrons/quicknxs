@@ -1,3 +1,6 @@
+from types import SimpleNamespace
+
+import numpy as np
 import pytest
 
 import quicknxs.models.data_manipulation as dm
@@ -312,6 +315,34 @@ class TestDataManagerTest:
             data_manager.load(data_server.path_to("REF_M_42537"), Configuration())
         assert len(data_manager.bad_files) == 2
         assert "REF_M_42537.nxs.h5" in data_manager.bad_files
+
+
+class _FakeRun:
+    """Minimal stand-in for a NexusData with one cross-section holding Q values and cut settings."""
+
+    def __init__(self, run_number: str, q: np.ndarray, cut_first: int = 0, cut_last: int = 0):
+        self.run_number = run_number
+        configuration = Configuration()
+        configuration.cut_first_n_points = cut_first
+        configuration.cut_last_n_points = cut_last
+        self.cross_sections = {"Off_Off": SimpleNamespace(name="Off_Off", q=q, configuration=configuration)}
+
+    def set_parameter(self, param, value):
+        setattr(self.cross_sections["Off_Off"].configuration, param, value)
+
+
+@pytest.mark.parametrize("next_cut_first, expected_cut_last", [(0, 4), (10, 0)])
+def test_strip_overlap_skips_run_with_all_points_cut(next_cut_first, expected_cut_last):
+    """The overlap with a run that has all its points cut is left alone."""
+    run = _FakeRun("1", q=np.linspace(0.01, 0.05, 10))
+    next_run = _FakeRun("2", q=np.linspace(0.035, 0.08, 10), cut_first=next_cut_first)
+    data_manager = DataManager(".")
+    data_manager.reduction_list = [run, next_run]
+    data_manager.active_cross_section = run.cross_sections["Off_Off"]
+
+    data_manager.strip_overlap()
+
+    assert run.cross_sections["Off_Off"].configuration.cut_last_n_points == expected_cut_last
 
 
 if __name__ == "__main__":

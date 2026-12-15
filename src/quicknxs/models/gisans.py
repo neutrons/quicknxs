@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from quicknxs.models.configuration import get_direct_beam_low_res_roi
-from quicknxs.models.point_cuts import q_ordered_slice
+from quicknxs.models.point_cuts import kept_points_slice
 
 if TYPE_CHECKING:
     from quicknxs.models.data_set import CrossSectionData, NexusData
@@ -62,7 +62,13 @@ class GISANS:
         # calculate ROI intensities and normalize by number of points
         # Note: the number of points here may need to be adjusted from the specular reflectivity
         # calculation if we used a final rebining.
-        kept = q_ordered_slice(len(self.data_set.tof), self.data_set.configuration)
+        # The arrays here are in TOF order (Q descends along them), yet the first points are cut from the
+        # start of the arrays. This differs from the specular and off-specular cuts and is left as-is on purpose.
+        kept = kept_points_slice(
+            len(self.data_set.tof),
+            self.data_set.configuration.cut_first_n_points,
+            self.data_set.configuration.cut_last_n_points,
+        )
         self.wavelengths = wavelengths[kept]
 
         # calculate reciprocal space, incident and outgoing perpendicular wave vectors
