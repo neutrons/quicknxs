@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from quicknxs.models.configuration import get_direct_beam_low_res_roi
+from quicknxs.models.point_cuts import kept_points_slice
 
 if TYPE_CHECKING:
     from quicknxs.models.data_set import CrossSectionData, NexusData
@@ -61,17 +62,22 @@ class GISANS:
         # calculate ROI intensities and normalize by number of points
         # Note: the number of points here may need to be adjusted from the specular reflectivity
         # calculation if we used a final rebining.
-        P0 = self.data_set.configuration.cut_first_n_points
-        PN = len(self.data_set.tof) - self.data_set.configuration.cut_last_n_points
-        self.wavelengths = wavelengths[P0:PN]
+        # The arrays here are in TOF order (Q descends along them), yet the first points are cut from the
+        # start of the arrays. This differs from the specular and off-specular cuts and is left as-is on purpose.
+        kept = kept_points_slice(
+            len(self.data_set.tof),
+            self.data_set.configuration.cut_first_n_points,
+            self.data_set.configuration.cut_last_n_points,
+        )
+        self.wavelengths = wavelengths[kept]
 
         # calculate reciprocal space, incident and outgoing perpendicular wave vectors
-        self.Qy = k[np.newaxis, np.newaxis, P0:PN] * (np.sin(phi) * np.cos(af)[:, np.newaxis])[:, :, np.newaxis]
-        p_i = k[np.newaxis, np.newaxis, P0:PN] * ((0.0 * phi) + np.sin(ai)[:, np.newaxis])[:, :, np.newaxis]
-        self.p_f = k[np.newaxis, np.newaxis, P0:PN] * ((0.0 * phi) + np.sin(af)[:, np.newaxis])[:, :, np.newaxis]
+        self.Qy = k[np.newaxis, np.newaxis, kept] * (np.sin(phi) * np.cos(af)[:, np.newaxis])[:, :, np.newaxis]
+        p_i = k[np.newaxis, np.newaxis, kept] * ((0.0 * phi) + np.sin(ai)[:, np.newaxis])[:, :, np.newaxis]
+        self.p_f = k[np.newaxis, np.newaxis, kept] * ((0.0 * phi) + np.sin(af)[:, np.newaxis])[:, :, np.newaxis]
         self.Qz = p_i + self.p_f
 
-        raw = self.data_set.data[active_area_x[0] : active_area_x[1], active_area_y[0] : active_area_y[1], P0:PN]
+        raw = self.data_set.data[active_area_x[0] : active_area_x[1], active_area_y[0] : active_area_y[1], kept]
 
         intensity = scale * np.array(raw)
         d_intensity = scale * np.sqrt(raw)
@@ -82,7 +88,7 @@ class GISANS:
 
             norm_y_min, norm_y_max = get_direct_beam_low_res_roi(self.data_set.configuration, direct_beam.configuration)
             norm_x_min, norm_x_max = direct_beam.configuration.peak_roi
-            norm_raw_multi_dim = direct_beam.data[norm_x_min:norm_x_max, norm_y_min:norm_y_max, P0:PN]
+            norm_raw_multi_dim = direct_beam.data[norm_x_min:norm_x_max, norm_y_min:norm_y_max, kept]
 
             norm_raw = norm_raw_multi_dim.sum(axis=0).sum(axis=0)
             norm_d_raw = np.sqrt(norm_raw)

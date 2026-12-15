@@ -251,7 +251,7 @@ class TestDataManipulation:
                     "XS1": mocker.MagicMock(
                         _reflectivity_workspacegroup=wsg,
                         run_number=1,
-                        configuration=mocker.MagicMock(cut_first_n_points=5, cut_last_n_points=10, scaling_factor=1.5),
+                        configuration=mocker.MagicMock(cut_first_n_points=2, cut_last_n_points=3, scaling_factor=1.5),
                     )
                 }
             )
@@ -263,7 +263,7 @@ class TestDataManipulation:
                     "XS1": mocker.MagicMock(
                         _reflectivity_workspacegroup=ws2,
                         run_number=1,
-                        configuration=mocker.MagicMock(cut_first_n_points=5, cut_last_n_points=10, scaling_factor=1.5),
+                        configuration=mocker.MagicMock(cut_first_n_points=2, cut_last_n_points=3, scaling_factor=1.5),
                     )
                 }
             )
@@ -275,6 +275,7 @@ class TestDataManipulation:
 
         mock_api.GeneratePythonScript.return_value = "Generated script"
         ws1.readX.return_value = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        ws2.readX.return_value = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
         # Call with a WorkspaceGroup
         mock_api.mtd.__getitem__.return_value = [ws1]
@@ -290,6 +291,37 @@ class TestDataManipulation:
 
         assert "# Mantid version 6.0.0" in result
         assert "Generated script" in result
+        assert "XMin=2, XMax=7" in result
+
+    @pytest.mark.parametrize("cut_first, cut_last", [(6, 5), (0, 20)])
+    def test_generate_short_script_all_points_cut(self, mocker, cut_first, cut_last):
+        """A run with all points cut is left out of the script."""
+        ws = mocker.MagicMock()
+        ws.readX.return_value = list(range(11))
+        mock_api = mocker.MagicMock()
+        mock_api.mtd.__getitem__.return_value = [ws]
+        mock_api.GeneratePythonScript.return_value = "Generated script"
+        mocker.patch("quicknxs.models.data_manipulation.api", mock_api)
+
+        reduction_list = [
+            mocker.MagicMock(
+                cross_sections={
+                    "XS1": mocker.MagicMock(
+                        _reflectivity_workspacegroup=[ws],
+                        run_number=1,
+                        configuration=mocker.MagicMock(
+                            cut_first_n_points=cut_first, cut_last_n_points=cut_last, scaling_factor=1.0
+                        ),
+                    )
+                }
+            )
+        ]
+
+        result = generate_short_script(reduction_list)
+
+        mock_api.GeneratePythonScript.assert_not_called()
+        assert "CropWorkspace" not in result
+        assert "# Run:1 left out: all points were cut" in result
 
     @pytest.mark.datarepo
     @pytest.mark.parametrize(

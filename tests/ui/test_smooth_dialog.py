@@ -173,6 +173,27 @@ def test_initial_draw_ellipses_match_coupled_sigmas(qtbot, mock_main_window):
     assert dlg.sigma_3.height == pytest.approx(6 * sigma_x)
 
 
+@pytest.mark.parametrize("cut_first, cut_last", [(10, 10), (0, 25)])
+def test_draw_plot_skips_run_with_all_points_cut(qtbot, mock_main_window, cut_first, cut_last):
+    """A run with all of its 20 TOF points cut is left out of the plot."""
+    state = "Off_Off"
+    all_cut = _fake_reduction_item(state)
+    all_cut.cross_sections[state].configuration.cut_first_n_points = cut_first
+    all_cut.cross_sections[state].configuration.cut_last_n_points = cut_last
+    mock_main_window.data_manager.reduction_states = [state]
+    mock_main_window.data_manager.reduction_list = [_fake_reduction_item(state), all_cut]
+
+    with patch.object(OffSpecParametersDialog, "draw_plot"):
+        dlg = OffSpecParametersDialog(
+            mock_main_window, mock_main_window.data_manager, show_smoothing=True, show_binning=False
+        )
+        qtbot.addWidget(dlg)
+
+    dlg.draw_plot()
+
+    assert len(dlg._plot_runs) == 1
+
+
 def test_sigma_y_follows_sigma_x_when_coupled(dialog_smoothing_only):
     """Test that sigmaY tracks every sigmaX change while sigmasCoupled is checked."""
     dialog_smoothing_only.ui.sigmasCoupled.setChecked(True)

@@ -4,6 +4,7 @@ import sys
 import numpy as np
 
 from quicknxs.models.data_set import CrossSectionData
+from quicknxs.models.point_cuts import kept_points_slice, q_ordered_slice, tof_ordered_slice
 from quicknxs.views.widgets.mplwidget import MPLWidget
 
 
@@ -482,8 +483,12 @@ class PlotView:
                 selected_data = nexus_data.cross_sections[xs]
                 progress(i_run + i / 4.0, message=f"Processed run {selected_data.run_number} {xs}", out_of=n_total)
 
-                PN = len(selected_data.tof) - selected_data.configuration.cut_first_n_points
-                P0 = selected_data.configuration.cut_last_n_points
+                kept = tof_ordered_slice(len(selected_data.tof), selected_data.configuration)
+                if kept.stop == kept.start:
+                    logging.warning(
+                        "All points were cut from %s in run %s: nothing to plot", xs, selected_data.run_number
+                    )
+                    continue
                 ki_z, kf_z = selected_data.off_spec.ki_z, selected_data.off_spec.kf_z
                 Qx, Qz, S = selected_data.off_spec.Qx, selected_data.off_spec.Qz, selected_data.off_spec.S
                 try:
@@ -502,9 +507,9 @@ class PlotView:
                     continue
                 if self.main_window.ui.kizmkfzVSqz.isChecked():
                     plot.pcolormesh(
-                        (ki_z - kf_z)[:, P0:PN],
-                        Qz[:, P0:PN],
-                        S[:, P0:PN],
+                        (ki_z - kf_z)[:, kept],
+                        Qz[:, kept],
+                        S[:, kept],
                         log=True,
                         imin=i_min,
                         imax=i_max,
@@ -513,9 +518,9 @@ class PlotView:
                     )
                 elif self.main_window.ui.qxVSqz.isChecked():
                     plot.pcolormesh(
-                        Qx[:, P0:PN],
-                        Qz[:, P0:PN],
-                        S[:, P0:PN],
+                        Qx[:, kept],
+                        Qz[:, kept],
+                        S[:, kept],
                         log=True,
                         imin=i_min,
                         imax=i_max,
@@ -524,9 +529,9 @@ class PlotView:
                     )
                 else:
                     plot.pcolormesh(
-                        ki_z[:, P0:PN],
-                        kf_z[:, P0:PN],
-                        S[:, P0:PN],
+                        ki_z[:, kept],
+                        kf_z[:, kept],
+                        S[:, kept],
                         log=True,
                         imin=i_min,
                         imax=i_max,
@@ -681,9 +686,12 @@ class PlotView:
 
         ymin = 1.5
         ymax = 1e-7
-        P0 = self.main_window.ui.rangeStart.value()
-        PN = len(self.main_window.data_manager.active_cross_section.q) - self.main_window.ui.rangeEnd.value()
-        ynormed = self.main_window.data_manager.active_cross_section.r[P0:PN]
+        kept = kept_points_slice(
+            len(self.main_window.data_manager.active_cross_section.q),
+            self.main_window.ui.rangeStart.value(),
+            self.main_window.ui.rangeEnd.value(),
+        )
+        ynormed = self.main_window.data_manager.active_cross_section.r[kept]
         if len(ynormed[ynormed > 0]) < 2:
             self._plot_message(self.main_window.ui.refl, "No points to show\nin active dataset!")
             return False
@@ -691,9 +699,9 @@ class PlotView:
         ymin = min(ymin, ynormed[ynormed > 0].min())
         ymax = _set_ymax(ymax, ynormed)
         self.main_window.ui.refl.errorbar(
-            self.main_window.data_manager.active_cross_section.q[P0:PN],
+            self.main_window.data_manager.active_cross_section.q[kept],
             ynormed,
-            yerr=self.main_window.data_manager.active_cross_section.dr[P0:PN],
+            yerr=self.main_window.data_manager.active_cross_section.dr[kept],
             label="Active",
             lw=2,
             capsize=1,
@@ -704,9 +712,10 @@ class PlotView:
         for i, refli in enumerate(self.main_window.data_manager.reduction_list):
             if refli.cross_sections[xs_name].q is None:
                 continue
-            P0i = refli.cross_sections[xs_name].configuration.cut_first_n_points
-            PNi = len(refli.cross_sections[xs_name].q) - refli.cross_sections[xs_name].configuration.cut_last_n_points
-            ynormed = refli.cross_sections[xs_name].r[P0i:PNi]
+            kept_i = q_ordered_slice(len(refli.cross_sections[xs_name].q), refli.cross_sections[xs_name].configuration)
+            if kept_i.stop == kept_i.start:
+                continue
+            ynormed = refli.cross_sections[xs_name].r[kept_i]
             try:
                 ymin = min(ymin, ynormed[ynormed > 0].min())
             except ValueError:
@@ -716,9 +725,9 @@ class PlotView:
             except ValueError:
                 pass
             self.main_window.ui.refl.errorbar(
-                refli.cross_sections[xs_name].q[P0i:PNi],
+                refli.cross_sections[xs_name].q[kept_i],
                 ynormed,
-                yerr=refli.cross_sections[xs_name].dr[P0i:PNi],
+                yerr=refli.cross_sections[xs_name].dr[kept_i],
                 label=str(refli.run_number),
                 capsize=1,
                 color=self._refl_color_list[i % len(self._refl_color_list)],

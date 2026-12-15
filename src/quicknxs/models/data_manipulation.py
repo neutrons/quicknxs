@@ -13,6 +13,7 @@ from mantid.api import MatrixWorkspace
 from quicknxs.exceptions import NormalizeToUnityQCutoffError
 from quicknxs.models.data_set import NexusData, NexusMetaData
 from quicknxs.models.instrument import Instrument
+from quicknxs.models.point_cuts import q_ordered_slice
 
 
 def generate_short_script(reduction_list):
@@ -51,17 +52,22 @@ def generate_short_script(reduction_list):
         # short-hand it
         ws_iterable = [api.mtd[ws_name]] if contain_single_crosssection else api.mtd[ws_name]
 
-        script += f"# Run:{reduction_list[i].cross_sections[xs].run_number}\n"
+        run_number = reduction_list[i].cross_sections[xs].run_number
+        q = ws_iterable[0].readX(0)
+        kept = q_ordered_slice(len(q), reduction_list[i].cross_sections[xs].configuration)
+        if kept.stop == kept.start:
+            logging.warning("All points were cut from run %s: leaving it out of the script", run_number)
+            script += f"# Run:{run_number} left out: all points were cut\n\n"
+            continue
+
+        script += f"# Run:{run_number}\n"
         script_text = api.GeneratePythonScript(ws_iterable[0])
         script += script_text.replace(", ", ",\n                                ")
         script += "\n\n"
         script += "# Crop points on each end\n"
-        q = ws_iterable[0].readX(0)
-        p_0 = reduction_list[i].cross_sections[xs].configuration.cut_first_n_points
-        p_f = len(q) - reduction_list[i].cross_sections[xs].configuration.cut_last_n_points - 1
-        q0 = q[p_0]
-        qf = q[p_f]
-        logging.info("%s %s %s %s", q0, qf, p_0, p_f)
+        q0 = q[kept.start]
+        qf = q[kept.stop - 1]
+        logging.info("%s %s %s %s", q0, qf, kept.start, kept.stop - 1)
 
         for item in ws_iterable:
             script += f"CropWorkspace(InputWorkspace='{str(item)}', XMin={q0}, XMax={qf}, "
@@ -123,9 +129,8 @@ def _prepare_workspace_for_stitching(
     ws_list = []
     for xs in xs_names:
         cross_section = cross_sections[xs]
-        n_total = len(cross_section.q)
-        p_0 = cross_section.configuration.cut_first_n_points
-        p_n = n_total - cross_section.configuration.cut_last_n_points
+        kept = q_ordered_slice(len(cross_section.q), cross_section.configuration)
+        p_0, p_n = kept.start, kept.stop
 
         # remove leading/trailing indices where cross_section._r is masked
         while p_0 < p_n and np.ma.is_masked(cross_section._r[p_0]):
