@@ -435,6 +435,12 @@ def test_assign_list_value():
     assert conf.off_spec_qz_list == [0.01, 0.02, 0.03]
 
 
+def test_assign_tuple_value():
+    conf = Configuration()  # tof_range defaults to None
+    _assign_config_value(conf, "tof_range", "(11413.56,45388.81)")
+    assert conf.tof_range == [11413.56, 45388.81]
+
+
 def test_fallback_int_to_float():
     conf = Configuration()
     conf.cut_first_n_points = 1  # int by default

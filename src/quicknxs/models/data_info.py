@@ -74,7 +74,7 @@ class DataInfo:
         self.determine_data_type(ws)
         logging.info(f"INSPECT: {time.time() - t_0:.2f} sec")
 
-    def get_tof_range(self, ws) -> tuple[float, float]:
+    def get_tof_range(self, ws) -> list[float]:
         """Determine TOF range from the data."""
 
         run_object = ws.getRun()
@@ -96,8 +96,9 @@ class DataInfo:
         tof_min = cst * (wl + wl_offset * 60.0 / chopper_speed - half_width * 60.0 / chopper_speed) * 1e-4
         tof_max = cst * (wl + wl_offset * 60.0 / chopper_speed + half_width * 60.0 / chopper_speed) * 1e-4
 
+        # a list, not a tuple: the reduced-file header writes it with str()
         self.tof_range = [tof_min, tof_max]
-        return (tof_min, tof_max)
+        return self.tof_range
 
     def process_roi(self, ws):
         """Process the ROI information from a Mantid workspace.
