@@ -96,9 +96,9 @@ class DataInfo:
         tof_min = cst * (wl + wl_offset * 60.0 / chopper_speed - half_width * 60.0 / chopper_speed) * 1e-4
         tof_max = cst * (wl + wl_offset * 60.0 / chopper_speed + half_width * 60.0 / chopper_speed) * 1e-4
 
-        self.tof_range = [tof_min, tof_max]
         # a list, not a tuple: the reduced-file header writes it with str()
-        return [tof_min, tof_max]
+        self.tof_range = [tof_min, tof_max]
+        return self.tof_range
 
     def process_roi(self, ws):
         """Process the ROI information from a Mantid workspace.
