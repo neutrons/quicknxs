@@ -531,8 +531,9 @@ def _assign_config_value(conf: Configuration, attr: str, value_str: str):
                 value = float(value_str)
         elif value_str == "None":
             value = None
-        elif isinstance(current_value, list) or ("[" in value_str and "]" in value_str):
-            value_str = value_str.replace("[", "").replace("]", "")
+        # tuples like tof_range are written as "(a, b)"; read them back as lists
+        elif isinstance(current_value, list) or (value_str.startswith(("[", "(")) and value_str.endswith(("]", ")"))):
+            value_str = value_str.strip("[]()")
             if value_str == "":
                 value = []
             else:
